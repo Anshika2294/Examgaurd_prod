@@ -14,7 +14,7 @@ from app.schemas_auth import (
 )
 from app.service import auth_service
 from app.utils.security import (
-    create_access_token, create_reset_token, decode_token,
+    create_access_token, decode_token,
     get_current_payload,
 )
 from app.utils.logger import get_logger
@@ -77,17 +77,10 @@ def forgot_password(payload: ForgotPasswordRequest, db: DBSession = Depends(get_
     if not user:
         return {"message": "If that email exists, a reset link has been sent."}
 
-    reset_token = create_reset_token(user.id, user.email)
-
-    # TODO: wire up real email sending (SMTP/SendGrid/etc).
-    # For now the token is logged so you can test the flow locally.
-    logger.info("Password reset token for %s: %s", user.email, reset_token)
-
-    return {
-        "message": "If that email exists, a reset link has been sent.",
-        # remove reset_token from the response once real email sending is added
-        "dev_reset_token": reset_token,
-    }
+    # Integrate an email provider before enabling self-service password reset.
+    # Never expose reset tokens in an HTTP response or application log.
+    logger.info("Password reset requested for %s", user.email)
+    return {"message": "Password reset is not configured. Contact support."}
 
 
 # ── Reset password ───────────────────────────────────────────────────

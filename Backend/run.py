@@ -16,6 +16,7 @@ Environment variables
 
 import argparse
 import uvicorn
+import os
 
 from app.utils.logger import get_logger
 
@@ -43,7 +44,7 @@ if __name__ == "__main__":
     uvicorn.run(
         "app.main:app",
         host      = args.host,
-        port      = args.port,
+        port      = int(os.environ.get("PORT", args.port)),
         reload    = not args.no_reload,
         log_level = "warning",   # uvicorn access logs silenced — app logger handles it
     )

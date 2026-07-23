@@ -3,6 +3,7 @@ reporter.py — Sends events from candidate machine to FastAPI backend
 Place alongside main.py and blocker.py
 """
 
+import os
 import threading, datetime, hashlib
 try:
     import requests
@@ -12,7 +13,8 @@ except ImportError:
     import requests
 
 # ── CHANGE THIS to the interviewer's machine IP ──────────────────
-SERVER = "http://localhost:8000"
+SERVER = os.getenv("EXAMGUARD_API_URL", "http://localhost:8000").rstrip("/")
+REPORTER_API_KEY = os.getenv("EXAMGUARD_REPORTER_API_KEY", "")
 # Example: SERVER = "http://192.168.1.42:8000"
 
 TIMEOUT = 3
@@ -28,7 +30,12 @@ class Reporter:
         """Fire-and-forget — never blocks the main thread."""
         def _send():
             try:
-                requests.post(f"{SERVER}{path}", json=data, timeout=TIMEOUT)
+                requests.post(
+                    f"{SERVER}{path}",
+                    json=data,
+                    headers={"X-Reporter-Key": REPORTER_API_KEY},
+                    timeout=TIMEOUT,
+                )
             except Exception as e:
                 print(f"[Reporter] {path} failed: {e}")
         threading.Thread(target=_send, daemon=True).start()

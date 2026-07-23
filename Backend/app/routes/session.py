@@ -22,6 +22,7 @@ from app.schemas import (
     EventResponse,
 )
 from app.utils.logger import get_logger
+from app.utils.security import require_reporter_key, require_role
 
 logger = get_logger(__name__)
 router = APIRouter(tags=["Sessions"])
@@ -47,7 +48,11 @@ def _to_response(row: SessionModel) -> SessionResponse:
 # ── POST /session/start ───────────────────────────────────────────────────────
 
 @router.post("/session/start", response_model=OKResponse, status_code=201)
-def start_session(payload: SessionStartRequest, db: DBSession = Depends(get_db)):
+def start_session(
+    payload: SessionStartRequest,
+    _: None = Depends(require_reporter_key),
+    db: DBSession = Depends(get_db),
+):
     """
     Called by reporter.py → Reporter.start_session().
     Creates a new session row. If the session_id already exists (duplicate
@@ -84,7 +89,11 @@ def start_session(payload: SessionStartRequest, db: DBSession = Depends(get_db))
 # ── POST /session/end ─────────────────────────────────────────────────────────
 
 @router.post("/session/end", response_model=OKResponse)
-def end_session(payload: SessionEndRequest, db: DBSession = Depends(get_db)):
+def end_session(
+    payload: SessionEndRequest,
+    _: None = Depends(require_reporter_key),
+    db: DBSession = Depends(get_db),
+):
     """
     Called by reporter.py → Reporter.end_session().
     Marks the session ended and stamps end_time + status.
@@ -126,6 +135,7 @@ def list_sessions(
     skip:   int = Query(0,   ge=0,  description="Offset for pagination"),
     limit:  int = Query(50,  ge=1, le=200, description="Max rows to return"),
     active: bool | None = Query(None, description="Filter by active status"),
+    _: dict = Depends(require_role("admin")),
     db: DBSession = Depends(get_db),
 ):
     """Return a paginated list of all sessions, newest first."""
@@ -148,7 +158,11 @@ def list_sessions(
 # ── GET /sessions/{session_id} ────────────────────────────────────────────────
 
 @router.get("/sessions/{session_id}", response_model=SessionResponse)
-def get_session(session_id: str, db: DBSession = Depends(get_db)):
+def get_session(
+    session_id: str,
+    _: dict = Depends(require_role("admin")),
+    db: DBSession = Depends(get_db),
+):
     """Return a single session record, including its event_count."""
     session = (
         db.query(SessionModel)
@@ -164,7 +178,11 @@ def get_session(session_id: str, db: DBSession = Depends(get_db)):
 # ── GET /sessions/{session_id}/events ─────────────────────────────────────────
 
 @router.get("/sessions/{session_id}/events", response_model=list[EventResponse])
-def get_session_events(session_id: str, db: DBSession = Depends(get_db)):
+def get_session_events(
+    session_id: str,
+    _: dict = Depends(require_role("admin")),
+    db: DBSession = Depends(get_db),
+):
     """Return every event that belongs to a session, oldest first."""
     session = (
         db.query(SessionModel)

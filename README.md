@@ -2,7 +2,7 @@
 
 A secure exam-proctoring system with two parts:
 
-1. **Backend** — FastAPI server that receives session/event data and serves an admin dashboard.
+1. **Backend** — FastAPI server that receives session/event data.
 2. **Candidate App** — A desktop app (Tkinter) that candidates run on their own machine. It blocks AI/cheating websites and desktop tools during an exam session, and reports activity to the backend in real time.
 
 ---
@@ -18,7 +18,6 @@ Examguard/
 └── Backend/
     ├── run.py              # Starts the FastAPI backend
     ├── requirements.txt
-    ├── dashboard.html        # Admin dashboard (served at /dashboard)
     └── app/
         ├── main.py             # FastAPI app factory, routes registration
         ├── models.py            # SQLAlchemy models (sessions, events)
@@ -41,7 +40,7 @@ Examguard/
 
 - The **candidate app** blocks 112+ AI/cheating domains (ChatGPT, Claude, Chegg, etc.) via the hosts file + firewall rules, and kills 47+ known cheating/AI desktop apps (Cluely, LockedIn AI, Ollama, etc.) in real time.
 - It also detects VPNs, wipes the clipboard, blocks screenshot tools, and watches for tampering with the hosts file — reporting every event to the backend.
-- The **backend** stores all sessions and events in a SQLite database and exposes a dashboard (`/dashboard`) with live session data and CSV export.
+- The **backend** stores users, sessions, and events. In production it uses Render Postgres; SQLite is a local-development fallback.
 
 ---
 
@@ -57,7 +56,6 @@ python run.py
 
 Runs on `http://localhost:8000` by default.
 
-- Dashboard: `http://localhost:8000/dashboard`
 - API docs: `http://localhost:8000/docs`
 - Health check: `http://localhost:8000/health`
 
@@ -92,9 +90,9 @@ SERVER = "http://127.0.0.1:8000"   # change to your deployed backend URL
 1. Start the backend (keep it running throughout the exam).
 2. Launch the candidate app on the candidate's machine.
 3. Enter **Candidate Full Name** and **Email Address**.
-4. Click **START EXAM SESSION** — blocking begins immediately, and the session appears live on the dashboard.
+4. Click **START EXAM SESSION** — blocking begins immediately, and the session appears in the authenticated admin dashboard.
 5. Click **END SESSION** to stop — you'll be asked for the admin password (default: `admin123`, defined in `main.py` as `ADMIN_PASSWORD_HASH` — change this before real use).
-6. Export session/event history as CSV anytime from `/dashboard` → Export Data.
+6. Admin API export endpoints are available for authenticated administrators.
 
 ---
 
@@ -128,5 +126,24 @@ The backend can be deployed to any Python-friendly host (Render, Railway, etc.).
 ## Requirements
 
 **Backend:** `fastapi`, `uvicorn`, `sqlalchemy`, `pydantic`, `python-dotenv` (see `Backend/requirements.txt`)
+
+## Render deployment
+
+This repository includes `render.yaml`, which defines the FastAPI backend,
+React static site, and a Render Postgres database.
+
+1. Push this repository to GitHub and create a new Blueprint in Render from
+   the repository.
+2. Set `VITE_API_BASE_URL` to the public backend URL and `CORS_ORIGINS` to
+   the public frontend URL when Render prompts for them.
+3. Copy the generated backend `REPORTER_API_KEY` value to every desktop
+   monitoring client as `EXAMGUARD_REPORTER_API_KEY`. Set
+   `EXAMGUARD_API_URL` to the public backend URL.
+4. Open a Render shell for the backend and create the first administrator:
+
+   `python create_admin.py --name "Admin Name" --email admin@example.com`
+
+The free Render Postgres plan is intended for short-term evaluation. Choose a
+paid database plan before relying on it for exam records in production.
 
 **Candidate App:** `psutil`, `requests` (auto-installed on first run if missing)

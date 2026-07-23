@@ -4,7 +4,13 @@ import { registerUser } from "../../api/auth";
 
 export default function StudentRegister() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [form, setForm] = useState({
+    full_name: "",
+    email: "",
+    password: "",
+    confirm_password: "",
+    university: "",
+  });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -17,7 +23,10 @@ export default function StudentRegister() {
     setError("");
     setLoading(true);
     try {
-      await registerUser({ ...form, role: "student" });
+      await registerUser({
+        ...form,
+        university: form.university || null,
+      });
       navigate("/student/login");
     } catch (err) {
       setError(err.response?.data?.detail || "Registration failed");
@@ -31,9 +40,9 @@ export default function StudentRegister() {
       <h2>Student register</h2>
       <form onSubmit={handleSubmit}>
         <input
-          name="name"
+          name="full_name"
           placeholder="Full name"
-          value={form.name}
+          value={form.full_name}
           onChange={handleChange}
           required
         />
@@ -44,6 +53,20 @@ export default function StudentRegister() {
           value={form.email}
           onChange={handleChange}
           required
+        />
+        <input
+          name="confirm_password"
+          type="password"
+          placeholder="Confirm password"
+          value={form.confirm_password}
+          onChange={handleChange}
+          required
+        />
+        <input
+          name="university"
+          placeholder="University (optional)"
+          value={form.university}
+          onChange={handleChange}
         />
         <input
           name="password"

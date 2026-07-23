@@ -17,10 +17,10 @@ export default function StudentLogin() {
     setError("");
     setLoading(true);
     try {
-      const data = await loginUser(form);
+      const data = await loginUser(form, "/auth/admin/login");
       localStorage.setItem("token", data.access_token);
-      localStorage.setItem("role", "student");
-      navigate("/student/dashboard");
+      localStorage.setItem("role", data.role);
+      navigate("/admin/dashboard");
     } catch (err) {
       setError(err.response?.data?.detail || "Login failed");
     } finally {
@@ -30,7 +30,7 @@ export default function StudentLogin() {
 
   return (
     <div style={{ maxWidth: 360, margin: "60px auto" }}>
-      <h2>Student login</h2>
+        <h2>Admin login</h2>
       <form onSubmit={handleSubmit}>
         <input
           name="email"
@@ -54,7 +54,7 @@ export default function StudentLogin() {
         </button>
       </form>
       <p>
-        No account? <Link to="/student/register">Register</Link>
+        Student account? <Link to="/student/login">Student login</Link>
       </p>
     </div>
   );

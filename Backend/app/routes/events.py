@@ -11,9 +11,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session as DBSession
 
 from app.database import get_db
-from app.models import Event as EventModel
+from app.models import Event as EventModel, Session as SessionModel
 from app.schemas import EventRequest, EventResponse, EventListResponse, OKResponse
 from app.utils.logger import get_logger
+from app.utils.security import require_reporter_key, require_role
 
 logger = get_logger(__name__)
 router = APIRouter(tags=["Events"])
@@ -22,7 +23,11 @@ router = APIRouter(tags=["Events"])
 # ── POST /event ───────────────────────────────────────────────────────────────
 
 @router.post("/event", response_model=OKResponse, status_code=201)
-def create_event(payload: EventRequest, db: DBSession = Depends(get_db)):
+def create_event(
+    payload: EventRequest,
+    _: None = Depends(require_reporter_key),
+    db: DBSession = Depends(get_db),
+):
     """
     Called by reporter.py for every security event:
         domain_blocked, process_killed, vpn_detected,
@@ -37,10 +42,23 @@ def create_event(payload: EventRequest, db: DBSession = Depends(get_db)):
         except ValueError:
             pass  # fall back to utcnow
 
+    # Network delivery is asynchronous, so an event can occasionally arrive
+    # before its corresponding session-start request.
+    if not db.query(SessionModel).filter(SessionModel.session_id == payload.session_id).first():
+        db.add(SessionModel(
+            session_id=payload.session_id,
+            candidate_name=payload.candidate_name,
+            candidate_email=payload.candidate_email,
+            start_time=ts,
+            status="active",
+        ))
+        db.flush()
+
     event = EventModel(
         session_id = payload.session_id,
         event_type = payload.event_type,
         detail     = payload.detail,
+        candidate_name = payload.candidate_name,
         timestamp  = ts,
     )
     db.add(event)
@@ -62,6 +80,7 @@ def list_events(
     event_type: str | None  = Query(None, description="Filter by event_type"),
     skip:       int         = Query(0,   ge=0),
     limit:      int         = Query(100, ge=1, le=500),
+    _: dict = Depends(require_role("admin")),
     db: DBSession = Depends(get_db),
 ):
     """
@@ -92,7 +111,11 @@ def list_events(
 # ── GET /events/{id} ──────────────────────────────────────────────────────────
 
 @router.get("/events/{event_id}", response_model=EventResponse)
-def get_event(event_id: int, db: DBSession = Depends(get_db)):
+def get_event(
+    event_id: int,
+    _: dict = Depends(require_role("admin")),
+    db: DBSession = Depends(get_db),
+):
     """Return a single event by its integer primary key."""
     event = db.query(EventModel).filter(EventModel.id == event_id).first()
     if not event:
@@ -110,5 +133,5 @@ def _to_response(e: EventModel) -> EventResponse:
         event_type     = e.event_type,
         detail         = e.detail,
         timestamp      = e.timestamp,
-        candidate_name = "",   # not stored in this Event model
+        candidate_name = e.candidate_name,
     )

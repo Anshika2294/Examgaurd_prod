@@ -6,15 +6,18 @@ Creates the app, registers all routers, creates DB tables on startup.
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+import os
+
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 import csv, io
 
 from app.database import engine, SessionLocal
 from app.models import Base, Session as SessionModel, Event as EventModel
 from app.routes import health, session, events, auth
 from app.utils.logger import get_logger
+from app.utils.security import require_role
 
 logger = get_logger(__name__)
 
@@ -46,10 +49,18 @@ app = FastAPI(
 # Allow the dashboard (any origin in dev) to call the API.
 # Tighten origins in production.
 
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+    ).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins     = ["*"],
-    allow_credentials = True,
+    allow_origins     = allowed_origins,
+    allow_credentials = False,
     allow_methods     = ["*"],
     allow_headers     = ["*"],
 )
@@ -63,21 +74,15 @@ app.include_router(events.router)
 app.include_router(auth.router)
 
 
-@app.get("/dashboard")
-def dashboard():
-    return FileResponse("dashboard.html")
-
-
 # ── CSV Export endpoints ──────────────────────────────────────────
 # (duplicate copy that used to exist here has been removed —
 #  these were previously defined twice, which caused the
 #  "Duplicate Operation ID" warnings you saw on startup)
 
 @app.get("/export/sessions")
-def export_sessions():
+def export_sessions(_: dict = Depends(require_role("admin"))):
     db = SessionLocal()
     rows = db.query(SessionModel).order_by(SessionModel.start_time.desc()).all()
-    db.close()
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["session_id", "candidate_name", "email", "started_at",
@@ -85,6 +90,7 @@ def export_sessions():
     for s in rows:
         w.writerow([s.session_id, s.candidate_name, s.candidate_email,
                     s.start_time, s.end_time, s.status, len(s.events)])
+    db.close()
     buf.seek(0)
     return StreamingResponse(
         buf, media_type="text/csv",
@@ -93,7 +99,7 @@ def export_sessions():
 
 
 @app.get("/export/events")
-def export_events():
+def export_events(_: dict = Depends(require_role("admin"))):
     db = SessionLocal()
     rows = db.query(EventModel).order_by(EventModel.timestamp.desc()).all()
     db.close()

@@ -7,18 +7,25 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import APIKeyHeader, HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt, JWTError
 from passlib.context import CryptContext
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # ── Config (override via .env) ─────────────────────────────────────
-SECRET_KEY   = os.getenv("JWT_SECRET_KEY", "CHANGE_ME_IN_PRODUCTION")
+SECRET_KEY = os.getenv("JWT_SECRET_KEY")
+if not SECRET_KEY:
+    raise RuntimeError("JWT_SECRET_KEY must be set")
+REPORTER_API_KEY = os.getenv("REPORTER_API_KEY")
 ALGORITHM    = "HS256"
 ACCESS_EXPIRE_MINUTES = 60 * 24        # 24 hours
 RESET_EXPIRE_MINUTES  = 30             # reset token short-lived
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 bearer_scheme = HTTPBearer()
+reporter_key_scheme = APIKeyHeader(name="X-Reporter-Key", auto_error=False)
 
 
 # ── Password hashing ─────────────────────────────────────────────────
@@ -87,3 +94,12 @@ def require_role(role: str):
             )
         return payload
     return checker
+
+
+def require_reporter_key(api_key: str | None = Depends(reporter_key_scheme)) -> None:
+    """Require the shared key used by the desktop monitoring client."""
+    if not REPORTER_API_KEY or api_key != REPORTER_API_KEY:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid reporter key",
+        )
