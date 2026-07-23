@@ -139,9 +139,10 @@ React static site, and a Render Postgres database.
 3. Copy the generated backend `REPORTER_API_KEY` value to every desktop
    monitoring client as `EXAMGUARD_REPORTER_API_KEY`. Set
    `EXAMGUARD_API_URL` to the public backend URL.
-4. Open a Render shell for the backend and create the first administrator:
-
-   `python create_admin.py --name "Admin Name" --email admin@example.com`
+4. Provide `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_EMAIL`, and
+   `INITIAL_ADMIN_PASSWORD` during the first deploy to create the first
+   administrator. Remove `INITIAL_ADMIN_PASSWORD` from Render after the
+   account has been created.
 
 The free Render Postgres plan is intended for short-term evaluation. Choose a
 paid database plan before relying on it for exam records in production.

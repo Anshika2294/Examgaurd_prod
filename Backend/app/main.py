@@ -14,10 +14,10 @@ from fastapi.responses import StreamingResponse
 import csv, io
 
 from app.database import engine, SessionLocal
-from app.models import Base, Session as SessionModel, Event as EventModel
+from app.models import Base, Event as EventModel, Session as SessionModel, User
 from app.routes import health, session, events, auth
 from app.utils.logger import get_logger
-from app.utils.security import require_role
+from app.utils.security import hash_password, require_role
 
 logger = get_logger(__name__)
 
@@ -29,6 +29,24 @@ async def lifespan(app: FastAPI):
     # Startup
     logger.info("InterviewGuard backend starting up...")
     Base.metadata.create_all(bind=engine)
+    initial_admin_email = os.getenv("INITIAL_ADMIN_EMAIL")
+    initial_admin_password = os.getenv("INITIAL_ADMIN_PASSWORD")
+    initial_admin_name = os.getenv("INITIAL_ADMIN_NAME", "Administrator")
+    if initial_admin_email and initial_admin_password:
+        db = SessionLocal()
+        try:
+            user = db.query(User).filter(User.email == initial_admin_email).first()
+            if not user:
+                db.add(User(
+                    full_name=initial_admin_name,
+                    email=initial_admin_email,
+                    hashed_password=hash_password(initial_admin_password),
+                    role="admin",
+                ))
+                db.commit()
+                logger.info("Initial administrator account created: %s", initial_admin_email)
+        finally:
+            db.close()
     logger.info("Database tables ready.")
     yield
     # Shutdown
