@@ -147,4 +147,10 @@ React static site, and a Render Postgres database.
 The free Render Postgres plan is intended for short-term evaluation. Choose a
 paid database plan before relying on it for exam records in production.
 
+## Windows EXE build
+
+Run build_exe.ps1 from PowerShell to create dist\ExamGuard.exe. The EXE has
+the Render API URL and prototype reporter key embedded, so users receive only
+this file. Run it as Administrator for local process and hosts-file monitoring.
+
 **Candidate App:** `psutil`, `requests` (auto-installed on first run if missing)

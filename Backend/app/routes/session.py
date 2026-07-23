@@ -16,6 +16,7 @@ from app.models import Session as SessionModel, Event as EventModel
 from app.schemas import (
     SessionStartRequest,
     SessionEndRequest,
+    SessionHeartbeatRequest,
     SessionResponse,
     SessionListResponse,
     OKResponse,
@@ -38,6 +39,7 @@ def _to_response(row: SessionModel) -> SessionResponse:
         candidate_email  = row.candidate_email,
         role             = "",                   # not in this model
         started_at       = row.start_time,
+        last_seen_at     = row.last_seen_at,
         ended_at         = row.end_time,
         duration_seconds = None,
         is_active        = (row.status == "active"),
@@ -72,6 +74,7 @@ def start_session(
         candidate_name  = payload.candidate_name,
         candidate_email = payload.candidate_email,
         start_time      = datetime.utcnow(),
+        last_seen_at    = datetime.utcnow(),
         end_time        = None,
         status          = "active",
     )
@@ -118,6 +121,7 @@ def end_session(
         db.flush()
 
     session.end_time = datetime.utcnow()
+    session.last_seen_at = session.end_time
     session.status   = "ended"
     db.commit()
 
@@ -126,6 +130,25 @@ def end_session(
         session.session_id, payload.duration_seconds,
     )
     return OKResponse(message=f"session {session.session_id} ended")
+
+
+@router.post("/session/heartbeat", response_model=OKResponse)
+def heartbeat(
+    payload: SessionHeartbeatRequest,
+    _: None = Depends(require_reporter_key),
+    db: DBSession = Depends(get_db),
+):
+    session = (
+        db.query(SessionModel)
+        .filter(SessionModel.session_id == payload.session_id)
+        .first()
+    )
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    session.last_seen_at = datetime.utcnow()
+    db.commit()
+    return OKResponse(message="heartbeat recorded")
 
 
 # ── GET /sessions ─────────────────────────────────────────────────────────────

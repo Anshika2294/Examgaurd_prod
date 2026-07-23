@@ -34,4 +34,11 @@ export async function getAdminSessions(token) {
   return response.data;
 }
 
+export async function getAdminEvents(token) {
+  const response = await api.get("/events?limit=50", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+}
+
 export default api;

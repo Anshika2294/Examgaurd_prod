@@ -18,6 +18,7 @@ class Session(Base):
     candidate_name  = Column(String, nullable=False)
     candidate_email = Column(String, nullable=True, default="")
     start_time      = Column(DateTime, default=datetime.utcnow)
+    last_seen_at    = Column(DateTime, default=datetime.utcnow)
     end_time        = Column(DateTime, nullable=True)
     status          = Column(String, default="active")  # "active" | "ended"
 

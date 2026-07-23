@@ -39,6 +39,11 @@ class SessionEndRequest(BaseModel):
     timestamp:        Optional[str] = None
 
 
+class SessionHeartbeatRequest(BaseModel):
+    session_id: str = Field(..., min_length=1, max_length=16)
+    timestamp: Optional[str] = None
+
+
 class SessionResponse(BaseModel):
     """Full session record returned to the dashboard."""
     id:               int
@@ -47,6 +52,7 @@ class SessionResponse(BaseModel):
     candidate_email:  str
     role:             str
     started_at:       datetime
+    last_seen_at:     Optional[datetime]
     ended_at:         Optional[datetime]
     duration_seconds: Optional[int]
     is_active:        bool

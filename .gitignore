@@ -4,8 +4,12 @@ __pycache__/
 data/
 *.db
 .env
+client_secrets.py
 *.log
 .examguard/
 venv/
 env/
 .DS_Store
+build/
+dist/
+*.spec

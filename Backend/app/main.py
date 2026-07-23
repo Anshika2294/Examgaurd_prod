@@ -12,6 +12,7 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 import csv, io
+from sqlalchemy import inspect, text
 
 from app.database import engine, SessionLocal
 from app.models import Base, Event as EventModel, Session as SessionModel, User
@@ -29,6 +30,15 @@ async def lifespan(app: FastAPI):
     # Startup
     logger.info("InterviewGuard backend starting up...")
     Base.metadata.create_all(bind=engine)
+    session_columns = {
+        column["name"] for column in inspect(engine).get_columns("sessions")
+    }
+    if "last_seen_at" not in session_columns:
+        timestamp_type = "TIMESTAMP" if engine.dialect.name == "postgresql" else "DATETIME"
+        with engine.begin() as connection:
+            connection.execute(text(
+                f"ALTER TABLE sessions ADD COLUMN last_seen_at {timestamp_type}"
+            ))
     initial_admin_email = os.getenv("INITIAL_ADMIN_EMAIL")
     initial_admin_password = os.getenv("INITIAL_ADMIN_PASSWORD")
     initial_admin_name = os.getenv("INITIAL_ADMIN_NAME", "Administrator")
