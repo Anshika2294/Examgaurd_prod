@@ -154,6 +154,9 @@ KILL_PROCESS_PATTERNS = [
     "perplexity",        # Perplexity desktop
     "chatgpt",           # ChatGPT desktop app
     "copilot",           # MS Copilot standalone
+    "claude",            # Claude desktop app (FIX #1: was missing)
+    "cursor",            # Cursor AI code editor
+    "codeium",           # Codeium AI coding assistant
 ]
 
 # Exact exe names per OS for more precise matching
@@ -171,17 +174,23 @@ EXACT_NAMES = {
         "LMStudio.exe", "lmstudio.exe",
         "jan.exe",
         "ChatGPT.exe",
+        "Claude.exe", "claude.exe",
+        "Cursor.exe", "cursor.exe",
+        "Codeium.exe", "codeium.exe",
     ],
-    "Darwin": [
+    "Mac": [
         "LockedIn AI", "InterviewCoder", "Final Round AI",
         "Parakeet", "Parakeet AI",
         "Cluely",
         "Ollama", "LM Studio", "Jan",
         "ChatGPT",
+        "Claude", "Cursor", "Codeium",
     ],
     "Linux": [
+        # FIX #5: previously missing entries added
         "lockedinai", "interviewcoder", "finalroundai",
         "parakeet", "cluely", "ollama", "lmstudio", "jan",
+        "chatgpt", "claude", "perplexity", "cursor", "codeium",
     ],
 }
 
@@ -282,8 +291,22 @@ def remove_hosts_block():
 # ─────────────────────────────────────────────
 #  LINUX — iptables
 # ─────────────────────────────────────────────
-LINUX_COMMENT_FW = "AI_BLOCKER"
-LINUX_COMMENT_IP = "AI_IP_BLOCKER"
+LINUX_COMMENT_FW  = "AI_BLOCKER"
+LINUX_COMMENT_IP  = "AI_IP_BLOCKER"
+LINUX_COMMENT_DOH = "AI_DOH_BLOCKER"
+
+DOH_RESOLVER_IPS = [
+    "1.1.1.1", "1.0.0.1",
+    "8.8.8.8", "8.8.4.4",
+    "9.9.9.9", "149.112.112.112",
+    "208.67.222.222", "208.67.220.220",
+    "94.140.14.14", "94.140.15.15",
+]
+
+def _domain_to_dns_wire_hex(domain: str) -> str:
+    parts = domain.strip(".").split(".")
+    wire = b"".join(bytes([len(p)]) + p.encode() for p in parts)
+    return "|" + wire.hex() + "|"
 
 def linux_block_firewall():
     print(f"\n[FIREWALL/Linux] Blocking domains via iptables...")
@@ -297,8 +320,9 @@ def linux_block_firewall():
                 run(["iptables","-A","INPUT", "-s",ip,"-m","comment","--comment",LINUX_COMMENT_FW,"-j","DROP"])
             if ips: blocked += 1
         for domain in DOMAINS:
+            hex_pattern = _domain_to_dns_wire_hex(domain)
             run(["iptables","-A","OUTPUT","-p","udp","--dport","53",
-                 "-m","string","--string",domain,"--algo","bm",
+                 "-m","string","--hex-string",hex_pattern,"--algo","bm",
                  "-m","comment","--comment",LINUX_COMMENT_FW,"-j","DROP"])
         print(f"  {blocked} domains blocked.")
     else:
@@ -308,13 +332,24 @@ def linux_block_firewall():
         for ip in BLOCK_IPS:
             run(["iptables","-A","OUTPUT","-d",ip,"-m","comment","--comment",LINUX_COMMENT_IP,"-j","DROP"])
             run(["iptables","-A","INPUT", "-s",ip,"-m","comment","--comment",LINUX_COMMENT_IP,"-j","DROP"])
+    r = run(["iptables","-L","OUTPUT","-n"])
+    if LINUX_COMMENT_DOH not in r.stdout:
+        for ip in DOH_RESOLVER_IPS:
+            for port in ("53","853"):
+                run(["iptables","-A","OUTPUT","-d",ip,"-p","udp","--dport",port,
+                     "-m","comment","--comment",LINUX_COMMENT_DOH,"-j","DROP"])
+                run(["iptables","-A","OUTPUT","-d",ip,"-p","tcp","--dport",port,
+                     "-m","comment","--comment",LINUX_COMMENT_DOH,"-j","DROP"])
+            run(["iptables","-A","OUTPUT","-d",ip,"-p","tcp","--dport","443",
+                 "-m","comment","--comment",LINUX_COMMENT_DOH,"-j","DROP"])
+        print(f"  {len(DOH_RESOLVER_IPS)} DoH/DoT resolvers blocked (forces OS DNS).")
     os.makedirs("/etc/iptables",exist_ok=True)
     rules = run(["iptables-save"])
     with open("/etc/iptables/rules.v4","w") as f: f.write(rules.stdout)
     print("  Rules saved persistently.")
 
 def linux_unblock_firewall():
-    for comment in [LINUX_COMMENT_FW, LINUX_COMMENT_IP]:
+    for comment in [LINUX_COMMENT_FW, LINUX_COMMENT_IP, LINUX_COMMENT_DOH]:
         removed = 0
         for chain in ["OUTPUT","INPUT"]:
             while True:
@@ -328,6 +363,13 @@ def linux_unblock_firewall():
         print(f"  Removed {removed} rules [{comment}].")
     rules = run(["iptables-save"])
     with open("/etc/iptables/rules.v4","w") as f: f.write(rules.stdout)
+
+def linux_verify_firewall():
+    """FIX #9: verify that our iptables rules are actually present/active."""
+    r = run(["iptables","-L","OUTPUT","-n"])
+    ok = LINUX_COMMENT_FW in r.stdout
+    log(f"[VERIFY] iptables domain-block rules active: {ok}")
+    return ok
 
 # ─────────────────────────────────────────────
 #  macOS — pf
@@ -391,6 +433,8 @@ def windows_unblock_firewall():
 # ─────────────────────────────────────────────
 #  DESKTOP APP KILLER — real-time monitor
 # ─────────────────────────────────────────────
+# FIX #3: track (pid, create_time) instead of bare pid, so a reused PID
+# for a *different* process is never mistakenly treated as "already killed".
 killed_pids = set()
 
 def is_ai_app(proc):
@@ -399,49 +443,89 @@ def is_ai_app(proc):
         name    = proc.name().lower()
         cmdline = " ".join(proc.cmdline()).lower()
         exe     = (proc.exe() or "").lower()
-    except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+    except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess) as e:
+        log(f"[SKIP] Could not inspect PID {proc.pid}: {type(e).__name__}")
         return False
 
-    # Substring match
     for pattern in KILL_PROCESS_PATTERNS:
         p = pattern.lower()
         if p in name or p in cmdline or p in exe:
             return True
 
-    # Exact match for current OS
     for exact in EXACT_NAMES.get(OS, []):
         if exact.lower() == name:
             return True
 
     return False
 
+def _kill_with_children(proc):
+    """FIX #4: kill the whole process tree (helper/renderer/GPU child
+    processes), not just the main process — otherwise Electron-based apps
+    (Claude, ChatGPT, Cursor, etc.) can leave orphaned helpers running."""
+    try:
+        children = proc.children(recursive=True)
+    except (psutil.NoSuchProcess, psutil.AccessDenied):
+        children = []
+
+    killed_names = []
+    for child in children:
+        try:
+            child.kill()
+            killed_names.append(f"{child.name()}(PID {child.pid})")
+        except (psutil.NoSuchProcess, psutil.AccessDenied) as e:
+            log(f"[FAIL] Could not kill child PID {child.pid}: {type(e).__name__}")
+
+    try:
+        proc.kill()
+    except (psutil.NoSuchProcess, psutil.AccessDenied) as e:
+        log(f"[FAIL] Could not kill PID {proc.pid}: {type(e).__name__}")
+        return False, killed_names
+
+    return True, killed_names
+
 def kill_ai_apps(verbose=True):
-    """Scan all processes and kill AI/cheating apps. Returns count killed."""
+    """Scan all processes and kill AI/cheating apps (+ their child
+    processes). Returns count of top-level processes killed."""
     count = 0
     for proc in psutil.process_iter(['pid','name']):
-        if proc.pid in killed_pids:
+        try:
+            key = (proc.pid, proc.create_time())
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue
+
+        if key in killed_pids:
+            continue
+
         if is_ai_app(proc):
+            name = proc.name()
+            pid  = proc.pid
             try:
-                name = proc.name()
-                pid  = proc.pid
-                proc.kill()
-                killed_pids.add(pid)
-                log(f"[KILLED] {name}  (PID {pid})")
-                count += 1
+                exe = proc.exe()
             except (psutil.NoSuchProcess, psutil.AccessDenied):
-                pass
+                exe = "unknown"
+
+            ok, children_killed = _kill_with_children(proc)
+            killed_pids.add(key)
+
+            if ok:
+                # FIX #6/#7: detailed structured logging instead of silent pass
+                extra = f", children: {children_killed}" if children_killed else ""
+                log(f"[KILLED] name={name} pid={pid} exe={exe}{extra}")
+                count += 1
+            else:
+                log(f"[FAIL] name={name} pid={pid} exe={exe} — kill denied/failed")
     return count
 
-def monitor_loop(interval=2):
-    """Run forever, killing AI apps the moment they appear."""
+def monitor_loop(interval=1):
+    """Run forever, killing AI apps the moment they appear.
+    FIX #2: default interval lowered from 2s -> 1s to shrink the race
+    window between an app launching and it being detected/killed."""
     log(f"[MONITOR] Real-time desktop app killer started (scan every {interval}s)")
     log("[MONITOR] Press Ctrl+C to stop.\n")
     try:
         while True:
             count = kill_ai_apps(verbose=True)
             if count == 0:
-                # Heartbeat every ~30s
                 now = datetime.datetime.now()
                 if now.second < interval:
                     print(f"\r[{ts()}] Watching... no threats detected", end="", flush=True)
@@ -468,22 +552,23 @@ def block(log_fn=print):
     log_fn(f"  AI & CHEATING BLOCKER — BLOCKING [{OS}]")
     log_fn("=" * 60)
 
-    # 1. Kill any already-running desktop AI apps immediately
     log_fn("[DESKTOP] Killing any running AI/cheating apps now...")
     count = kill_ai_apps()
     log_fn(f"  {count} app(s) killed.")
 
-    # 2. Block websites via hosts file
     update_hosts_block()
     flush_dns()
 
-    # 3. Block via firewall
-    if OS == "Linux":      linux_block_firewall()
+    if OS == "Linux":
+        linux_block_firewall()
+        linux_verify_firewall()
     elif OS == "Darwin":   macos_block_firewall()
     elif OS == "Windows":  windows_block_firewall()
 
     log_fn("  WEBSITES BLOCKED + DESKTOP APPS KILLED.")
     log_fn("  → Chrome: chrome://net-internals/#dns → Clear host cache")
+    log_fn("  NOTE: Browser tabs to AI sites (e.g. claude.ai in Chrome) are")
+    log_fn("  NOT killed as processes — they rely on hosts/firewall blocking above.")
 
 # ─────────────────────────────────────────────
 #  UNBLOCK
@@ -525,7 +610,7 @@ def usage():
 # ─────────────────────────────────────────────
 KILL_PATTERNS  = KILL_PROCESS_PATTERNS
 kill_apps      = kill_ai_apps
-MARKER_START   = MARK_START   # alias used by main.py tamper detection
+MARKER_START   = MARK_START
 
 if __name__ == '__main__':
     if not check_privileges():
