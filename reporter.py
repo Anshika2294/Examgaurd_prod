@@ -57,7 +57,7 @@ class Reporter:
         threading.Thread(target=_send, daemon=True).start()
 
     def _ts(self):
-        return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        return datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
 
     def _start_heartbeat(self):
         self._heartbeat_stop.set()
