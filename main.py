@@ -140,6 +140,147 @@ def kill_screenshot_tools():
         except (psutil.NoSuchProcess, psutil.AccessDenied): pass
     return killed
 
+# ── Screenshot KEYBOARD SHORTCUT blocking (PrintScreen / Cmd+Shift+3-5) ──
+# kill_screenshot_tools() above only kills already-running screenshot
+# *apps*. It does nothing about OS-native screenshot shortcuts, which are
+# handled by the compositor/OS directly and never show up as a process.
+# The functions below disable those shortcuts for the duration of the
+# exam session and restore them when the session ends.
+
+_win_hook_handle = None
+_win_hook_thread = None
+_win_hook_stop   = False
+
+def _disable_screenshot_windows():
+    """Install a low-level keyboard hook that swallows the PrintScreen key
+    (VK_SNAPSHOT) so it never reaches the clipboard/Snipping Tool."""
+    global _win_hook_handle, _win_hook_thread, _win_hook_stop
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    kernel32 = ctypes.windll.kernel32
+
+    WH_KEYBOARD_LL = 13
+    WM_KEYDOWN = 0x0100
+    WM_SYSKEYDOWN = 0x0104
+    VK_SNAPSHOT = 0x2C  # PrintScreen
+
+    HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+
+    class KBDLLHOOKSTRUCT(ctypes.Structure):
+        _fields_ = [("vkCode", wintypes.DWORD), ("scanCode", wintypes.DWORD),
+                    ("flags", wintypes.DWORD), ("time", wintypes.DWORD),
+                    ("dwExtraInfo", ctypes.POINTER(wintypes.ULONG))]
+
+    def _hook_proc(nCode, wParam, lParam):
+        if nCode == 0 and wParam in (WM_KEYDOWN, WM_SYSKEYDOWN):
+            kb = ctypes.cast(lParam, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
+            if kb.vkCode == VK_SNAPSHOT:
+                return 1  # swallow the key — block the process
+        return user32.CallNextHookEx(None, nCode, wParam, lParam)
+
+    hook_proc_ref = HOOKPROC(_hook_proc)
+
+    def _run():
+        global _win_hook_handle
+        _win_hook_handle = user32.SetWindowsHookExW(
+            WH_KEYBOARD_LL, hook_proc_ref, kernel32.GetModuleHandleW(None), 0)
+        msg = wintypes.MSG()
+        while not _win_hook_stop:
+            bRet = user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1)
+            if bRet:
+                user32.TranslateMessage(ctypes.byref(msg))
+                user32.DispatchMessageW(ctypes.byref(msg))
+            time.sleep(0.01)
+        if _win_hook_handle:
+            user32.UnhookWindowsHookEx(_win_hook_handle)
+
+    _win_hook_stop = False
+    _win_hook_thread = threading.Thread(target=_run, daemon=True)
+    _win_hook_thread.start()
+
+def _restore_screenshot_windows():
+    global _win_hook_stop
+    _win_hook_stop = True
+
+def _disable_screenshot_mac():
+    """Remap macOS's built-in screenshot hotkeys (Cmd+Shift+3/4/5 and
+    their clipboard variants) to 'disabled' via the symbolic hotkeys
+    plist, then restart SystemUIServer so the change takes effect."""
+    # Symbolic hotkey IDs: 28=whole screen, 29=selection, 30=window(clipboard? varies by macOS version)
+    for key_id in (28, 29, 30, 31, 32, 33):
+        plist_fragment = (
+            '<dict><key>enabled</key><false/></dict>'
+        )
+        subprocess.run(
+            ["defaults", "write", "com.apple.symbolichotkeys.plist",
+             "AppleSymbolicHotKeys", "-dict-add", str(key_id), plist_fragment],
+            capture_output=True
+        )
+    subprocess.run(["killall", "SystemUIServer"], capture_output=True)
+
+def _restore_screenshot_mac():
+    """Re-enable the screenshot hotkeys by removing our override."""
+    subprocess.run(
+        ["defaults", "delete", "com.apple.symbolichotkeys.plist", "AppleSymbolicHotKeys"],
+        capture_output=True
+    )
+    subprocess.run(["killall", "SystemUIServer"], capture_output=True)
+
+_linux_prev_shortcuts = {}
+
+def _disable_screenshot_linux():
+    """Blank out GNOME's screenshot keybindings (works on both X11 and
+    Wayland since it's a compositor-level setting change, not process
+    killing). Saves the previous values so they can be restored."""
+    global _linux_prev_shortcuts
+    keys = [
+        ("org.gnome.shell.keybindings", "show-screenshot-ui"),
+        ("org.gnome.settings-daemon.plugins.media-keys", "screenshot"),
+        ("org.gnome.settings-daemon.plugins.media-keys", "screenshot-clip"),
+        ("org.gnome.settings-daemon.plugins.media-keys", "area-screenshot"),
+        ("org.gnome.settings-daemon.plugins.media-keys", "area-screenshot-clip"),
+        ("org.gnome.settings-daemon.plugins.media-keys", "window-screenshot"),
+        ("org.gnome.settings-daemon.plugins.media-keys", "window-screenshot-clip"),
+    ]
+    for schema, key in keys:
+        try:
+            r = subprocess.run(["gsettings", "get", schema, key],
+                                capture_output=True, text=True)
+            if r.returncode == 0:
+                _linux_prev_shortcuts[(schema, key)] = r.stdout.strip()
+            subprocess.run(["gsettings", "set", schema, key, "['']"], capture_output=True)
+        except FileNotFoundError:
+            pass  # gsettings not available (non-GNOME desktop) — skip silently
+
+def _restore_screenshot_linux():
+    for (schema, key), prev_value in _linux_prev_shortcuts.items():
+        try:
+            subprocess.run(["gsettings", "set", schema, key, prev_value], capture_output=True)
+        except FileNotFoundError:
+            pass
+    _linux_prev_shortcuts.clear()
+
+def disable_screenshot_shortcuts():
+    """Call at session start. Best-effort — failures here should never
+    block the exam session from starting."""
+    try:
+        if OS == "Windows": _disable_screenshot_windows()
+        elif OS == "Darwin": _disable_screenshot_mac()
+        elif OS == "Linux": _disable_screenshot_linux()
+    except Exception as e:
+        print(f"[WARN] Could not disable screenshot shortcuts: {e}")
+
+def restore_screenshot_shortcuts():
+    """Call at session end to give the user their normal shortcuts back."""
+    try:
+        if OS == "Windows": _restore_screenshot_windows()
+        elif OS == "Darwin": _restore_screenshot_mac()
+        elif OS == "Linux": _restore_screenshot_linux()
+    except Exception as e:
+        print(f"[WARN] Could not restore screenshot shortcuts: {e}")
+
 def check_hosts_tamper():
     try:
         with open(blocker.HOSTS_PATH) as f: c = f.read()
@@ -835,7 +976,7 @@ class InterviewGuardApp(tk.Tk):
                 if reporter: reporter.process_killed(f"{k2} apps killed by watchdog")
 
         threading.Thread(target=_run, daemon=True).start()
-        self._watchdog_after = self.after(10000, self._watchdog)
+        self._watchdog_after = self.after(2000, self._watchdog)
 
     def _update_killed(self):
         self.after(0, lambda: (
@@ -931,6 +1072,8 @@ class InterviewGuardApp(tk.Tk):
                 sc = kill_screenshot_tools()
                 if sc:
                     self._feed_event(f"[SECURITY] {sc} screenshot tool(s) killed", RED)
+                disable_screenshot_shortcuts()
+                self._feed_event("[SECURITY] Screenshot keyboard shortcuts disabled", GREEN)
                 self._set_check("Screenshot Block", True)
 
                 blocker.block(log_fn=lambda m: self._feed_event(m, TEXT2))
@@ -996,6 +1139,7 @@ class InterviewGuardApp(tk.Tk):
         def _run():
             try:
                 blocker.unblock(log_fn=lambda m: self._feed_event(m, TEXT2))
+                restore_screenshot_shortcuts()
                 self.after(0, self._on_end_done)
             except Exception as e:
                 msg = str(e)
@@ -1045,6 +1189,8 @@ class InterviewGuardApp(tk.Tk):
     def _force_close(self):
         self._stop_watchdog(); self._stop_timer(); self._stop_pulse()
         try: blocker.unblock()
+        except Exception: pass
+        try: restore_screenshot_shortcuts()
         except Exception: pass
         try:
             if reporter: reporter.end_session()
