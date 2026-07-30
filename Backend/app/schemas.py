@@ -5,7 +5,16 @@ Mirrors exactly what reporter.py sends over the wire.
 
 from datetime import datetime
 from typing import Optional, List
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_serializer
+
+
+def _as_utc_iso(dt: Optional[datetime]) -> Optional[str]:
+    """Serialize a naive (assumed-UTC) datetime with an explicit 'Z' suffix.
+    Without this, browsers interpret the ISO string as *local* time instead
+    of UTC, causing dashboard timestamps to appear ~5:30 hrs off in IST."""
+    if dt is None:
+        return None
+    return dt.isoformat() + "Z"
 
 
 # ── Shared ────────────────────────────────────────────────────────────────────
@@ -60,6 +69,10 @@ class SessionResponse(BaseModel):
 
     model_config = {"from_attributes": True}
 
+    @field_serializer("started_at", "last_seen_at", "ended_at")
+    def _serialize_utc(self, dt: Optional[datetime]) -> Optional[str]:
+        return _as_utc_iso(dt)
+
 
 class SessionListResponse(BaseModel):
     total:    int
@@ -90,6 +103,10 @@ class EventResponse(BaseModel):
     candidate_name: str
 
     model_config = {"from_attributes": True}
+
+    @field_serializer("timestamp")
+    def _serialize_utc(self, dt: datetime) -> str:
+        return _as_utc_iso(dt)
 
 
 class EventListResponse(BaseModel):
