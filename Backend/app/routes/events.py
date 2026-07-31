@@ -6,7 +6,7 @@ GET  /events             → list all events (dashboard, filterable)
 GET  /events/{id}        → single event detail
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session as DBSession
 
@@ -127,11 +127,12 @@ def get_event(
 
 def _to_response(e: EventModel) -> EventResponse:
     """Map ORM row → Pydantic response. candidate_name not in model → empty."""
+    ts = e.timestamp.replace(tzinfo=timezone.utc) if e.timestamp else None
     return EventResponse(
         id             = e.id,
         session_id     = e.session_id,
         event_type     = e.event_type,
         detail         = e.detail,
-        timestamp      = e.timestamp,
+        timestamp      = ts,
         candidate_name = e.candidate_name,
     )
