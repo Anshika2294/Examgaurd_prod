@@ -17,9 +17,13 @@ export default function StudentLayout() {
   }, [theme]);
 
   useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      navigate("/student/login", { replace: true });
+    }
     const userInfo = JSON.parse(localStorage.getItem("user_info") || "{}");
     setUser(userInfo);
-  }, []);
+  }, [location.pathname, navigate]);
 
   const toggleTheme = () => {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
