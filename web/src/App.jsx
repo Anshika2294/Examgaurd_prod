@@ -2,7 +2,12 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import "./App.css";
 import StudentLogin from "./pages/student/Login";
 import StudentRegister from "./pages/student/Register";
+import StudentLayout from "./components/layout/StudentLayout";
 import StudentDashboard from "./pages/student/Dashboard";
+import MyExams from "./pages/student/MyExams";
+import Downloads from "./pages/student/Downloads";
+import Reports from "./pages/student/Reports";
+import HelpSupport from "./pages/student/HelpSupport";
 import ExamPortal from "./pages/student/ExamPortal";
 import AdminLogin from "./pages/admin/Login";
 import AdminLayout from "./components/layout/AdminLayout";
@@ -23,9 +28,20 @@ export default function App() {
         <Route path="/" element={<Navigate to="/student/login" replace />} />
         <Route path="/student/login" element={<StudentLogin />} />
         <Route path="/student/register" element={<StudentRegister />} />
-        <Route path="/student/dashboard" element={<StudentDashboard />} />
-        <Route path="/student/exam" element={<ExamPortal />} />
         
+        {/* Fullscreen Proctored Exam Portal */}
+        <Route path="/student/exam" element={<ExamPortal />} />
+
+        {/* Enterprise SaaS Student Portal Layout */}
+        <Route path="/student" element={<StudentLayout />}>
+          <Route index element={<Navigate to="/student/dashboard" replace />} />
+          <Route path="dashboard" element={<StudentDashboard />} />
+          <Route path="my-exams" element={<MyExams />} />
+          <Route path="downloads" element={<Downloads />} />
+          <Route path="reports" element={<Reports />} />
+          <Route path="help" element={<HelpSupport />} />
+        </Route>
+
         {/* Admin Login */}
         <Route path="/admin/login" element={<AdminLogin />} />
 
