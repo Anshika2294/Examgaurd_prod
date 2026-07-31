@@ -12,25 +12,14 @@ class RegisterRequest(BaseModel):
     full_name: str
     email: EmailStr
     password: str
-    confirm_password: str
+    confirm_password: Optional[str] = None
     university: Optional[str] = None
 
     @field_validator("password")
     @classmethod
     def password_strength(cls, v: str) -> str:
-        if len(v) < 8:
-            raise ValueError("Password must be at least 8 characters")
-        if not any(c.isupper() for c in v):
-            raise ValueError("Password must contain an uppercase letter")
-        if not any(c.isdigit() for c in v):
-            raise ValueError("Password must contain a number")
-        return v
-
-    @field_validator("confirm_password")
-    @classmethod
-    def passwords_match(cls, v: str, info) -> str:
-        if "password" in info.data and v != info.data["password"]:
-            raise ValueError("Passwords do not match")
+        if len(v) < 6:
+            raise ValueError("Password must be at least 6 characters")
         return v
 
 

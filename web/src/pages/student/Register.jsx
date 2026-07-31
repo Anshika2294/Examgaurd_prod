@@ -33,11 +33,19 @@ export default function StudentRegister() {
         full_name: form.full_name,
         email: form.email,
         password: form.password,
+        confirm_password: form.confirm_password,
         university: form.university || null,
       });
       navigate("/student/login");
     } catch (err) {
-      setError(err.response?.data?.detail || "Registration failed. Please try again.");
+      const detail = err.response?.data?.detail;
+      if (Array.isArray(detail)) {
+        setError(detail.map((d) => d.msg).join(". "));
+      } else if (typeof detail === "string") {
+        setError(detail);
+      } else {
+        setError("Registration failed. Please check your details and try again.");
+      }
     } finally {
       setLoading(false);
     }
