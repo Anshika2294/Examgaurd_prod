@@ -7,7 +7,7 @@ GET  /sessions        → list all sessions (dashboard)
 GET  /sessions/{id}   → single session detail with its events
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session as DBSession
 
@@ -31,6 +31,17 @@ router = APIRouter(tags=["Sessions"])
 
 # ── Helper — build SessionResponse from ORM row ───────────────────────────────
 
+def _as_utc(dt):
+    """DB stores naive UTC datetimes. Attach an explicit UTC offset before
+    sending to the frontend, otherwise JS's `new Date(...)` parses the
+    string as local time and every "is this recent?" check breaks for
+    anyone not in UTC (e.g. shows candidates as offline / 'No Recent
+    Heartbeat' even seconds after a real heartbeat)."""
+    if dt is None:
+        return None
+    return dt.replace(tzinfo=timezone.utc)
+
+
 def _to_response(row: SessionModel) -> SessionResponse:
     return SessionResponse(
         id               = row.id,
@@ -38,9 +49,9 @@ def _to_response(row: SessionModel) -> SessionResponse:
         candidate_name   = row.candidate_name,
         candidate_email  = row.candidate_email,
         role             = "",                   # not in this model
-        started_at       = row.start_time,
-        last_seen_at     = row.last_seen_at,
-        ended_at         = row.end_time,
+        started_at       = _as_utc(row.start_time),
+        last_seen_at     = _as_utc(row.last_seen_at),
+        ended_at         = _as_utc(row.end_time),
         duration_seconds = None,
         is_active        = (row.status == "active"),
         event_count      = len(row.events) if row.events else 0,
