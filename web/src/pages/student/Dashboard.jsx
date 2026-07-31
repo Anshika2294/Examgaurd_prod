@@ -17,7 +17,16 @@ export default function StudentDashboard() {
     { id: 6, text: "Report Generated & Certified", status: "pending", time: "Pending" },
   ]);
 
-  const user = JSON.parse(localStorage.getItem("user_info") || "{}");
+  const getUserInfo = () => {
+    try {
+      const item = localStorage.getItem("user_info");
+      return item && item !== "undefined" ? JSON.parse(item) : {};
+    } catch {
+      return {};
+    }
+  };
+
+  const user = getUserInfo();
 
   const handleLogout = () => {
     localStorage.removeItem("token");

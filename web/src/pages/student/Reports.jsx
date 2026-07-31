@@ -3,7 +3,15 @@ import { useToast } from "../../components/ui/Toast";
 
 export default function Reports() {
   const { addToast } = useToast();
-  const user = JSON.parse(localStorage.getItem("user_info") || "{}");
+  const getUserInfo = () => {
+    try {
+      const item = localStorage.getItem("user_info");
+      return item && item !== "undefined" ? JSON.parse(item) : {};
+    } catch {
+      return {};
+    }
+  };
+  const user = getUserInfo();
 
   const reports = [
     {

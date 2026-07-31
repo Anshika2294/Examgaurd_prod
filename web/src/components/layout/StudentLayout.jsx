@@ -21,8 +21,13 @@ export default function StudentLayout() {
     if (!token) {
       navigate("/student/login", { replace: true });
     }
-    const userInfo = JSON.parse(localStorage.getItem("user_info") || "{}");
-    setUser(userInfo);
+    try {
+      const item = localStorage.getItem("user_info");
+      const userInfo = item && item !== "undefined" ? JSON.parse(item) : {};
+      setUser(userInfo);
+    } catch {
+      setUser({});
+    }
   }, [location.pathname, navigate]);
 
   const toggleTheme = () => {

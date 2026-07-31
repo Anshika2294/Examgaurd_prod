@@ -14,7 +14,15 @@ export default function ExamPortal() {
   const [examSubmitted, setExamSubmitted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const user = JSON.parse(localStorage.getItem("user_info") || "{}");
+  const getUserInfo = () => {
+    try {
+      const item = localStorage.getItem("user_info");
+      return item && item !== "undefined" ? JSON.parse(item) : {};
+    } catch {
+      return {};
+    }
+  };
+  const user = getUserInfo();
   const studentEmail = localStorage.getItem("student_email") || user.email || "candidate@examguard.io";
   const studentName = user.full_name || "Candidate Student";
 
