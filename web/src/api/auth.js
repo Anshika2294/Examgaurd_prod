@@ -2,10 +2,7 @@ import axios from "axios";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
-  (typeof window !== "undefined" &&
-  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
-    ? "http://127.0.0.1:8000"
-    : "https://examguard-backend-aamz.onrender.com");
+  "https://examguard-backend-aamz.onrender.com";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
