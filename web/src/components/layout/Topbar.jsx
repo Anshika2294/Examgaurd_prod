@@ -58,9 +58,20 @@ export default function Topbar({ theme, onToggleTheme }) {
         </div>
 
         {/* Environment Tag */}
-        <span className="badge badge-info" style={{ fontSize: 11 }}>
-          Production
-        </span>
+        {(() => {
+          const isLocal =
+            typeof window !== "undefined" &&
+            (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+          return (
+            <span
+              className={`badge ${isLocal ? "badge-warning" : "badge-success"}`}
+              style={{ fontSize: 11 }}
+              title={isLocal ? "Connected to Local Development Environment" : "Connected to Live Deployed Production Server"}
+            >
+              {isLocal ? "Local Dev" : "Production"}
+            </span>
+          );
+        })()}
 
         {/* Theme Toggle Button */}
         <button
