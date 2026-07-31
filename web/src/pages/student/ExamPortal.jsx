@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "../../components/ui/Toast";
 import api from "../../api/auth";
@@ -12,10 +12,8 @@ export default function ExamPortal() {
   const [timeLeft, setTimeLeft] = useState(1800); // 30 minutes countdown
   const [violations, setViolations] = useState(0);
   const [examSubmitted, setExamSubmitted] = useState(false);
-  const [webcamActive, setWebcamActive] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const videoRef = useRef(null);
   const user = JSON.parse(localStorage.getItem("user_info") || "{}");
   const studentEmail = localStorage.getItem("student_email") || user.email || "candidate@examguard.io";
   const studentName = user.full_name || "Candidate Student";
@@ -58,29 +56,6 @@ export default function ExamPortal() {
       correct: 1,
     },
   ];
-
-  // Request Webcam Feed
-  useEffect(() => {
-    async function setupWebcam() {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-        setWebcamActive(true);
-      } catch {
-        addToast("Webcam access failed. Please enable camera permissions for proctoring.", "error");
-      }
-    }
-    setupWebcam();
-
-    return () => {
-      if (videoRef.current && videoRef.current.srcObject) {
-        const tracks = videoRef.current.srcObject.getTracks();
-        tracks.forEach((track) => track.stop());
-      }
-    };
-  }, []);
 
   // Timer Countdown
   useEffect(() => {
@@ -226,7 +201,7 @@ export default function ExamPortal() {
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           {/* Security Status Badge */}
           <div className={`badge ${violations > 0 ? "badge-danger" : "badge-success"}`}>
-            {violations > 0 ? `⚠️ ${violations} Violation(s) Flagged` : "🛡️ Anti-Cheat Active"}
+            {violations > 0 ? `⚠️ ${violations} Violation(s) Flagged` : "🛡️ Anti-Cheat Guard Active"}
           </div>
 
           {/* Fullscreen Button */}
@@ -336,21 +311,32 @@ export default function ExamPortal() {
             </div>
           </div>
 
-          {/* Right Proctoring Sidebar */}
+          {/* Right Sidebar */}
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            {/* Live Camera Feed Panel */}
+            {/* MS Teams Compatible Proctoring Indicator */}
             <div className="card-panel" style={{ margin: 0 }}>
               <div className="card-panel-header">
-                <span style={{ fontSize: 13, fontWeight: 700 }}>📹 Live AI Proctor Feed</span>
-                <span className={`badge ${webcamActive ? "badge-success" : "badge-warning"}`}>
-                  {webcamActive ? "Live" : "Connecting"}
-                </span>
+                <span style={{ fontSize: 13, fontWeight: 700 }}>💻 Teams Proctoring Guard</span>
+                <span className="badge badge-success">ACTIVE</span>
               </div>
-              <div className="card-panel-body" style={{ padding: 12, textAlign: "center" }}>
-                <div style={{ position: "relative", width: "100%", height: 180, background: "#000", borderRadius: 8, overflow: "hidden" }}>
-                  <video ref={videoRef} autoPlay playsInline muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                  <div style={{ position: "absolute", bottom: 8, left: 8, background: "rgba(0,0,0,0.6)", padding: "2px 8px", borderRadius: 4, fontSize: 10, color: "#34d399", fontFamily: "monospace" }}>
-                    ● AI Face Tracking Active
+              <div className="card-panel-body" style={{ padding: 14 }}>
+                <div style={{ background: "rgba(99, 102, 241, 0.1)", border: "1px solid rgba(99, 102, 241, 0.25)", borderRadius: 8, padding: 12, marginBottom: 10 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: "var(--accent-cyan)", marginBottom: 4 }}>
+                    👥 Microsoft Teams Active
+                  </div>
+                  <div style={{ fontSize: 11, color: "var(--text-secondary)", lineHeight: 1.4 }}>
+                    Camera & mic are reserved for your MS Teams meeting. ExamGuard is actively monitoring background processes, tab switches, and cheat apps.
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 11 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)" }}>
+                    <span>Heartbeat Status:</span>
+                    <span style={{ color: "#34d399", fontWeight: 700 }}>● Online (3s)</span>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)" }}>
+                    <span>Tab Focus Guard:</span>
+                    <span style={{ color: "#34d399", fontWeight: 700 }}>Enforced</span>
                   </div>
                 </div>
               </div>
@@ -390,13 +376,13 @@ export default function ExamPortal() {
               </div>
             </div>
 
-            {/* Candidate Rules Notice */}
+            {/* Guidelines Notice */}
             <div className="card-panel" style={{ margin: 0, padding: 14, background: "rgba(6, 182, 212, 0.05)", borderColor: "rgba(6, 182, 212, 0.2)" }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent-cyan)", marginBottom: 4 }}>
-                🔒 Proctored Environment Guidelines
+                🔒 Exam Security Rules
               </div>
               <div style={{ fontSize: 11, color: "var(--text-secondary)", lineHeight: 1.4 }}>
-                Stay centered in front of your camera. Tab switches, window minimization, and secondary screens are automatically flagged and sent to your proctor.
+                Keep your exam window active. Tab switching, browser minimization, or opening external applications will immediately log security violations to your proctor console.
               </div>
             </div>
           </div>

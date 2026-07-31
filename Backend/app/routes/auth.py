@@ -38,7 +38,7 @@ def register(payload: RegisterRequest, db: DBSession = Depends(get_db)):
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: DBSession = Depends(get_db)):
     user = auth_service.authenticate_user(
-        db, payload.email, payload.password, expected_role="student",
+        db, payload.email, payload.password, expected_role=None,
     )
     token = create_access_token(user.id, user.email, user.role)
     return TokenResponse(

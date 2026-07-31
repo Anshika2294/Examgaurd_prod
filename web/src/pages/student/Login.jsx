@@ -20,10 +20,15 @@ export default function StudentLogin() {
     try {
       const data = await loginUser(form, "/auth/login");
       localStorage.setItem("token", data.access_token);
-      localStorage.setItem("role", "student");
+      localStorage.setItem("role", data.role || "student");
+      localStorage.setItem("student_email", data.email);
+      localStorage.setItem("user_info", JSON.stringify(data));
       navigate("/student/dashboard");
     } catch (err) {
-      setError(err.response?.data?.detail || "Login failed. Please verify your student credentials.");
+      setError(
+        err.response?.data?.detail ||
+          "Incorrect email or password. If you don't have an account, click 'Register Now' below."
+      );
     } finally {
       setLoading(false);
     }

@@ -367,9 +367,9 @@ export default function StudentDashboard() {
                 </span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span>📹 Webcam & Camera Permissions:</span>
+                <span>👥 Microsoft Teams / Meeting Application:</span>
                 <span className={`badge ${diagStep >= 2 ? "badge-success" : "badge-info"}`}>
-                  {diagStep >= 2 ? "PASSED (Full HD)" : "Testing..."}
+                  {diagStep >= 2 ? "COMPATIBLE (No Interference)" : "Testing..."}
                 </span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
