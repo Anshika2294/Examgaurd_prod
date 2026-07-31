@@ -262,16 +262,13 @@ export default function StudentDashboard() {
             </div>
 
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-              <button
+              <a
+                href="/ExamGuard-Candidate.exe"
+                download="ExamGuard-Candidate.exe"
                 className="btn btn-primary btn-sm"
-                onClick={() => {
-                  alert(
-                    "ExamGuard Candidate desktop client package ready. Please ensure you run the app with Administrator / Root privileges during your exam session."
-                  );
-                }}
               >
                 📥 Download Windows Desktop Client (.exe)
-              </button>
+              </a>
 
               <button
                 className="btn btn-outline btn-sm"
