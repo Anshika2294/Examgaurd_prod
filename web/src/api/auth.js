@@ -77,4 +77,26 @@ export async function exportEventsCSV(token) {
   link.remove();
 }
 
+// ---- Admin User Management API Helpers ----
+export async function getAdminUsers(token) {
+  const response = await api.get("/auth/users", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+}
+
+export async function createAdminUser(token, payload) {
+  const response = await api.post("/auth/users", payload, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+}
+
+export async function deleteAdminUser(token, userId) {
+  const response = await api.delete(`/auth/users/${userId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+}
+
 export default api;

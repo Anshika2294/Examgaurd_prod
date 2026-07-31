@@ -53,10 +53,19 @@ class UserOut(BaseModel):
     email: EmailStr
     university: Optional[str] = None
     role: str
+    is_active: Optional[bool] = True
     created_at: datetime
 
     class Config:
         from_attributes = True
+
+
+class CreateUserAdminRequest(BaseModel):
+    full_name: str
+    email: EmailStr
+    password: str
+    university: Optional[str] = None
+    role: str = "student"
 
 
 class ForgotPasswordRequest(BaseModel):

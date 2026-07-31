@@ -10,12 +10,12 @@ from sqlalchemy.orm import Session as DBSession
 from app.database import get_db
 from app.schemas_auth import (
     RegisterRequest, LoginRequest, TokenResponse, UserOut,
-    ForgotPasswordRequest, ResetPasswordRequest,
+    ForgotPasswordRequest, ResetPasswordRequest, CreateUserAdminRequest,
 )
 from app.service import auth_service
 from app.utils.security import (
     create_access_token, decode_token,
-    get_current_payload,
+    get_current_payload, require_role,
 )
 from app.utils.logger import get_logger
 
@@ -94,3 +94,40 @@ def reset_password_endpoint(payload: ResetPasswordRequest, db: DBSession = Depen
     auth_service.reset_password(db, user, payload.new_password)
     logger.info("Password reset for %s", user.email)
     return {"message": "Password reset successful. Please log in."}
+
+
+# ── Admin User Management Endpoints ─────────────────────────────────
+@router.get("/users", response_model=list[UserOut])
+def get_users(_: dict = Depends(require_role("admin")), db: DBSession = Depends(get_db)):
+    return auth_service.get_all_users(db)
+
+
+@router.post("/users", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+def create_user_by_admin(
+    payload: CreateUserAdminRequest,
+    _: dict = Depends(require_role("admin")),
+    db: DBSession = Depends(get_db)
+):
+    user = auth_service.create_user(
+        db,
+        full_name=payload.full_name,
+        email=payload.email,
+        password=payload.password,
+        university=payload.university,
+        role=payload.role,
+    )
+    logger.info("Admin created user account: %s (%s)", user.email, user.role)
+    return user
+
+
+@router.delete("/users/{user_id}")
+def delete_user(
+    user_id: int,
+    _: dict = Depends(require_role("admin")),
+    db: DBSession = Depends(get_db)
+):
+    success = auth_service.delete_user_by_id(db, user_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="User account not found")
+    return {"message": "User deleted successfully"}
+

@@ -54,6 +54,19 @@ def authenticate_user(db: DBSession, email: str, password: str,
     return user
 
 
+def get_all_users(db: DBSession) -> list[User]:
+    return db.query(User).order_by(User.created_at.desc()).all()
+
+
+def delete_user_by_id(db: DBSession, user_id: int) -> bool:
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        return False
+    db.delete(user)
+    db.commit()
+    return True
+
+
 def reset_password(db: DBSession, user: User, new_password: str) -> None:
     user.hashed_password = hash_password(new_password)
     db.commit()
