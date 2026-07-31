@@ -15,7 +15,7 @@ except ImportError:
 
 # ── CHANGE THIS to the interviewer's machine IP ──────────────────
 # Public Render API. auth_client.py reuses this value for login and registration.
-SERVER = "https://examguard-backend-aamz.onrender.com"
+SERVER = os.getenv("EXAMGUARD_API_URL", "https://examguard-backend-aamz.onrender.com")
 try:
     # Build-only module: ignored by Git but bundled into the distributed EXE.
     from client_secrets import REPORTER_API_KEY

@@ -1,18 +1,17 @@
 """
 app/utils/security.py — Password hashing + JWT helpers for InterviewGuard auth.
 """
-
 import os
 from datetime import datetime, timedelta, timezone
-from typing import Optional
-
 from fastapi import Depends, HTTPException, status
 from fastapi.security import APIKeyHeader, HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt, JWTError
 from passlib.context import CryptContext
+from typing import Optional
 from dotenv import load_dotenv
+from pathlib import Path
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 # ── Config (override via .env) ─────────────────────────────────────
 SECRET_KEY = os.getenv("JWT_SECRET_KEY")

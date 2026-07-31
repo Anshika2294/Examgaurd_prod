@@ -94,12 +94,53 @@ app.add_middleware(
 )
 
 
-# ── Routers ───────────────────────────────────────────────────────────────────
+from fastapi.responses import StreamingResponse, HTMLResponse
 
 app.include_router(health.router)
 app.include_router(session.router)
 app.include_router(events.router)
 app.include_router(auth.router)
+
+@app.get("/", response_class=HTMLResponse)
+def root_landing():
+    return """
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>ExamGuard API Services</title>
+      <style>
+        body { background: #090d16; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+        .card { background: rgba(19, 28, 49, 0.8); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; padding: 40px; max-width: 500px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .icon { width: 56px; height: 56px; background: linear-gradient(135deg, #6366f1, #06b6d4); border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 28px; margin-bottom: 20px; box-shadow: 0 0 20px rgba(99, 102, 241, 0.4); }
+        h1 { font-size: 24px; margin: 0 0 10px; font-weight: 700; }
+        p { color: #94a3b8; font-size: 14px; line-height: 1.6; margin-bottom: 24px; }
+        .status { display: inline-flex; align-items: center; gap: 8px; background: rgba(16, 185, 129, 0.12); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.25); padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; margin-bottom: 24px; }
+        .pulse { width: 8px; height: 8px; background: #34d399; border-radius: 50%; box-shadow: 0 0 8px #34d399; }
+        .btn-group { display: flex; gap: 12px; justify-content: center; }
+        .btn { padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; transition: all 0.2s; }
+        .btn-primary { background: #6366f1; color: #fff; }
+        .btn-primary:hover { background: #4f46e5; }
+        .btn-outline { background: transparent; color: #cbd5e1; border: 1px solid #334155; }
+        .btn-outline:hover { background: rgba(255,255,255,0.05); color: #fff; }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        <div class="icon">🛡️</div>
+        <h1>ExamGuard Proctoring API</h1>
+        <div class="status"><span class="pulse"></span> System Operational • v2.0.0</div>
+        <p>The ExamGuard backend services are running. Connect your candidate monitoring agents or access the interactive API specifications below.</p>
+        <div class="btn-group">
+          <a href="/docs" class="btn btn-primary">Interactive OpenAPI Docs</a>
+          <a href="/health" class="btn btn-outline">System Health</a>
+        </div>
+      </div>
+    </body>
+    </html>
+    """
+
 
 
 # ── CSV Export endpoints ──────────────────────────────────────────
